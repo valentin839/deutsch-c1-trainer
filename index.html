@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deutsch C1 Schreibtrainer</title>
+    
+    <!-- Vue.js 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; }
+        
+        /* Custom Scrollbar for textarea */
+        textarea::-webkit-scrollbar { width: 8px; }
+        textarea::-webkit-scrollbar-track { background: #f1f1f1; }
+        textarea::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        textarea::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 3px solid #3b82f6;
+            width: 20px;
+            height: 20px;
+            -webkit-animation: spin 1s linear infinite; /* Safari */
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Highlight style for original text */
+        mark.highlight {
+            background-color: #fef3c7; /* amber-100 */
+            color: #b45309; /* amber-700 */
+            border-bottom: 2px solid #f59e0b; /* amber-500 */
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 h-screen overflow-hidden flex flex-col">
+
+    <div id="app" class="h-full flex flex-col">
+        
+        <!-- Header -->
+        <header class="bg-white border-b border-slate-200 shadow-sm z-10 flex-shrink-0">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-pen-nib text-indigo-600 text-xl"></i>
+                    <h1 class="text-xl font-bold tracking-tight text-slate-900">Deutsch <span class="text-indigo-600">C1</span> Trainer</h1>
+                </div>
+                
+                <nav class="flex items-center gap-4">
+                    <button @click="currentView = 'write'" :class="currentView === 'write' ? 'text-indigo-600 bg-indigo-50' : 'text-slate-500 hover:text-slate-700'" class="px-3 py-2 rounded-md text-sm font-medium transition-colors">
+                        <i class="fa-solid fa-edit mr-1"></i> Üben
+                    </button>
+                    <button @click="currentView = 'history'" :class="currentView === 'history' ? 'text-indigo-600 bg-indigo-50' : 'text-slate-500 hover:text-slate-700'" class="px-3 py-2 rounded-md text-sm font-medium transition-colors">
+                        <i class="fa-solid fa-history mr-1"></i> Historie
+                    </button>
+                    <button @click="toggleSettings" class="text-slate-400 hover:text-slate-600 transition-colors">
+                        <i class="fa-solid fa-gear text-lg"></i>
+                    </button>
+                </nav>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+            <div class="max-w-5xl mx-auto h-full">
+
+                <!-- Settings Modal -->
+                <transition name="fade">
+                    <div v-if="showSettings" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
+                            <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                                <h3 class="text-lg font-semibold">Einstellungen (API)</h3>
+                                <button @click="showSettings = false" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-times"></i></button>
+                            </div>
+                            <div class="p-6 space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Anbieter wählen</label>
+                                    <div class="flex gap-2 p-1 bg-slate-100 rounded-lg">
+                                        <button @click="settings.provider = 'openai'" :class="settings.provider === 'openai' ? 'bg-white shadow text-indigo-600' : 'text-slate-500'" class="flex-1 py-1.5 text-sm font-medium rounded-md transition-all">OpenAI</button>
+                                        <button @click="settings.provider = 'gemini'" :class="settings.provider === 'gemini' ? 'bg-white shadow text-indigo-600' : 'text-slate-500'" class="flex-1 py-1.5 text-sm font-medium rounded-md transition-all">Gemini</button>
+                                    </div>
+                                </div>
+
+                                <!-- Gemini Model Selector -->
+                                <div v-if="settings.provider === 'gemini'">
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Modell wählen</label>
+                                    <select v-model="settings.geminiModel" class="w-full border-slate-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 p-2 border bg-white">
+                                        <option value="gemini-3-flash-preview">Gemini 3 Flash Preview (Standard)</option>
+                                        <option value="gemini-2.5-pro">Gemini 2.5 Pro (Powerful)</option>
+                                        <option value="gemini-2.5-flash">Gemini 2.5 Flash (Fast)</option>
+                                    </select>
+                                    <p class="text-xs text-slate-500 mt-1">Falls Fehler auftreten, anderes Modell wählen.</p>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">API Key</label>
+                                    <input type="password" v-model="settings.apiKey" placeholder="Hier Key einfügen..." class="w-full border-slate-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 p-2 border">
+                                    <p class="text-xs text-slate-500 mt-1">Key wird lokal im Browser gespeichert.</p>
+                                </div>
+                            </div>
+                            <div class="p-4 bg-slate-50 flex justify-end">
+                                <button @click="saveSettings" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors">Speichern</button>
+                            </div>
+                        </div>
+                    </div>
+                </transition>
+
+                <!-- Writing View -->
+                <div v-if="currentView === 'write'" class="flex flex-col h-full gap-6">
+                    
+                    <!-- Top Bar: Timer & Topic -->
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col md:flex-row gap-4 justify-between items-start md:items-center">
+                        <div class="flex-1">
+                            <span class="text-xs font-bold text-indigo-500 uppercase tracking-wider mb-1 block">Aktuelles Thema</span>
+                            <h2 class="text-lg font-medium text-slate-800 leading-snug">{{ currentTopic }}</h2>
+                        </div>
+                        <div class="flex items-center gap-4 flex-shrink-0">
+                            <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-lg font-mono text-lg font-medium" :class="{'text-red-600 bg-red-50': timer <= 60 && isTimerRunning}">
+                                <i class="fa-regular fa-clock text-sm"></i>
+                                {{ formatTime(timer) }}
+                            </div>
+                            <button @click="toggleTimer" class="w-10 h-10 rounded-full flex items-center justify-center transition-colors" :class="isTimerRunning ? 'bg-red-100 text-red-600 hover:bg-red-200' : 'bg-green-100 text-green-600 hover:bg-green-200'">
+                                <i :class="isTimerRunning ? 'fa-solid fa-pause' : 'fa-solid fa-play'"></i>
+                            </button>
+                            <button @click="newTopic" class="text-sm text-slate-500 hover:text-indigo-600 underline">Neues Thema</button>
+                        </div>
+                    </div>
+
+                    <!-- Correction Result (If available) -->
+                    <div v-if="correctionResult" class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col flex-1">
+                         <div class="bg-indigo-50 px-6 py-4 border-b border-indigo-100 flex justify-between items-center">
+                            <h3 class="font-semibold text-indigo-900 flex items-center gap-2">
+                                <i class="fa-solid fa-check-double"></i> C1-Korrektur & Analyse
+                            </h3>
+                            <button @click="correctionResult = null" class="text-indigo-400 hover:text-indigo-700 text-sm">Zurück zum Editor</button>
+                        </div>
+                        <div class="flex-1 overflow-y-auto p-6 grid md:grid-cols-2 gap-8">
+                            <!-- Text Column with Tabs -->
+                            <div class="flex flex-col h-full">
+                                <div class="flex gap-2 mb-3 border-b border-slate-100 pb-1">
+                                    <button 
+                                        @click="activeTab = 'optimized'"
+                                        :class="activeTab === 'optimized' ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-slate-400 hover:text-slate-600'"
+                                        class="pb-2 px-1 text-sm font-bold uppercase tracking-wider transition-colors"
+                                    >
+                                        Optimiert
+                                    </button>
+                                    <button 
+                                        @click="activeTab = 'original'"
+                                        :class="activeTab === 'original' ? 'text-amber-600 border-b-2 border-amber-600' : 'text-slate-400 hover:text-slate-600'"
+                                        class="pb-2 px-1 text-sm font-bold uppercase tracking-wider transition-colors"
+                                    >
+                                        Original
+                                    </button>
+                                </div>
+
+                                <!-- Optimized Text View -->
+                                <div v-if="activeTab === 'optimized'" class="prose prose-slate max-w-none p-4 bg-emerald-50/50 rounded-lg border border-emerald-100 text-slate-700 leading-relaxed whitespace-pre-wrap flex-1 overflow-y-auto">
+                                    {{ correctionResult.correctedText }}
+                                </div>
+
+                                <!-- Original Text View with Highlights -->
+                                <div v-else class="prose prose-slate max-w-none p-4 bg-amber-50/30 rounded-lg border border-amber-100 text-slate-700 leading-relaxed whitespace-pre-wrap flex-1 overflow-y-auto" v-html="highlightedOriginalText">
+                                </div>
+                            </div>
+                            
+                            <!-- Feedback Column -->
+                            <div class="flex flex-col h-full overflow-hidden">
+                                <h4 class="text-sm font-bold text-slate-400 uppercase tracking-wider mb-3 flex-shrink-0">Detailliertes Feedback</h4>
+                                <div class="space-y-3 overflow-y-auto pr-2">
+                                    <div v-for="(item, index) in correctionResult.improvements" :key="index" class="border border-slate-200 rounded-lg bg-white overflow-hidden transition-all duration-200" :class="{'ring-2 ring-indigo-100 shadow-md': item.open}">
+                                        <button @click="toggleImprovement(index)" class="w-full text-left px-4 py-3 flex justify-between items-start hover:bg-slate-50 transition-colors">
+                                            <div class="flex items-start gap-3">
+                                                <span 
+                                                    class="mt-1 w-5 h-5 rounded-full flex items-center justify-center text-xs flex-shrink-0 transition-colors"
+                                                    :class="item.open ? 'bg-indigo-600 text-white' : 'bg-amber-100 text-amber-600'"
+                                                >
+                                                    {{ index + 1 }}
+                                                </span>
+                                                <div>
+                                                    <p class="text-sm text-red-500 line-through decoration-red-300 opacity-70 mb-0.5">{{ item.original }}</p>
+                                                    <p class="text-sm font-medium text-emerald-600">{{ item.suggestion }}</p>
+                                                </div>
+                                            </div>
+                                            <i class="fa-solid fa-chevron-down text-slate-300 text-xs mt-1 transition-transform" :class="{'rotate-180': item.open}"></i>
+                                        </button>
+                                        <div v-show="item.open" class="px-4 py-3 bg-slate-50 border-t border-slate-100 text-sm text-slate-600 italic animate-fadeIn">
+                                            <i class="fa-solid fa-info-circle text-indigo-400 mr-1"></i> {{ item.explanation }}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Editor Area (Hidden if results are shown) -->
+                    <div v-else class="flex-1 bg-white rounded-xl shadow-sm border border-slate-200 flex flex-col relative overflow-hidden">
+                        <textarea 
+                            v-model="userText" 
+                            class="flex-1 w-full p-6 resize-none focus:outline-none text-slate-700 text-lg leading-relaxed placeholder:text-slate-300"
+                            placeholder="Beginnen Sie hier mit dem Schreiben... Achten Sie auf Struktur, Konnektoren und Wortschatz."
+                        ></textarea>
+                        
+                        <div class="p-4 bg-slate-50 border-t border-slate-100 flex justify-between items-center">
+                            <span class="text-sm text-slate-400">{{ wordCount }} Wörter</span>
+                            <button 
+                                @click="analyzeText" 
+                                :disabled="isLoading || userText.length < 10"
+                                class="bg-indigo-600 text-white px-6 py-2.5 rounded-lg font-medium hover:bg-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-lg shadow-indigo-200"
+                            >
+                                <span v-if="isLoading" class="loader"></span>
+                                <span v-else><i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Korrigieren lassen</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- History View -->
+                <div v-if="currentView === 'history'" class="space-y-6">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-2xl font-bold text-slate-800">Historie</h2>
+                        <button @click="clearHistory" class="text-sm text-red-500 hover:text-red-700">Alle löschen</button>
+                    </div>
+
+                    <div v-if="history.length === 0" class="text-center py-20 bg-white rounded-xl border border-dashed border-slate-300">
+                        <i class="fa-regular fa-folder-open text-4xl text-slate-300 mb-3"></i>
+                        <p class="text-slate-500">Noch keine Einträge vorhanden.</p>
+                    </div>
+
+                    <div v-for="entry in history" :key="entry.id" class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                            <div>
+                                <span class="text-xs font-semibold text-slate-400 uppercase">{{ formatDate(entry.date) }}</span>
+                                <h3 class="font-medium text-slate-800">{{ entry.topic }}</h3>
+                            </div>
+                            <button @click="loadFromHistory(entry)" class="text-indigo-600 hover:text-indigo-800 text-sm font-medium">Ansehen</button>
+                        </div>
+                        <div class="p-4 grid md:grid-cols-2 gap-4 text-sm">
+                            <div class="text-slate-500 line-clamp-3 italic">{{ entry.original }}</div>
+                            <div class="text-emerald-700 line-clamp-3">{{ entry.correction.correctedText }}</div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+
+        <!-- Notification Toast -->
+        <transition name="fade">
+            <div v-if="notification" class="fixed bottom-4 right-4 bg-slate-800 text-white px-4 py-3 rounded-lg shadow-lg text-sm flex items-center gap-3 z-50">
+                <i class="fa-solid fa-circle-info text-indigo-400"></i>
+                {{ notification }}
+            </div>
+        </transition>
+
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted, watch } = Vue;
+
+        createApp({
+            setup() {
+                // --- State ---
+                const currentView = ref('write');
+                const activeTab = ref('optimized'); // 'optimized' | 'original'
+                const showSettings = ref(false);
+                const isLoading = ref(false);
+                const notification = ref(null);
+                
+                const settings = ref({
+                    apiKey: '',
+                    provider: 'openai', // 'openai' | 'gemini'
+                    geminiModel: 'gemini-3-flash-preview' // Default safety pick
+                });
+
+                const topics = [
+                    "Inwiefern wird künstliche Intelligenz den Arbeitsmarkt der Zukunft grundlegend verändern?",
+                    "Welche Vor- und Nachteile hätte ein kostenloser öffentlicher Nahverkehr in Großstädten?",
+                    "Welche Herausforderungen und Chancen bringt die Energiewende für die europäische Wirtschaft mit sich?",
+                    "In welchem Maße beeinflussen soziale Medien die demokratische Meinungsbildung?",
+                    "Ist die Globalisierung eher eine Bedrohung oder eine Bereicherung für lokale Kulturen?",
+                    "Ist das bedingungslose Grundeinkommen ein realistisches und finanzierbares Modell?",
+                    "Welche Verantwortung tragen die Industrieländer im globalen Kampf gegen den Klimawandel?",
+                    "Führt die zunehmende Telearbeit (Homeoffice) eher zu sozialer Isolation oder zu gewonnener Freiheit?",
+                    "Stellt die Gentechnik in der Landwirtschaft eine notwendige Innovation oder ein unkalkulierbares Risiko dar?",
+                    "Welche geopolitische Rolle sollte die Europäische Union in der modernen Weltordnung einnehmen?",
+                    "Wie viel Privatsphäre ist im digitalen Zeitalter realistischerweise noch möglich?",
+                    "Sollte das Bildungswesen stärker privatisiert oder rein staatlich organisiert sein?",
+                    "Wie lässt sich das Rentensystem angesichts des demografischen Wandels zukunftssicher gestalten?",
+                    "Sind Massentourismus und ökologische Nachhaltigkeit ein unlösbarer Widerspruch?",
+                    "Welche Bedeutung hat Mehrsprachigkeit für den individuellen Erfolg in einer globalisierten Welt?",
+                    "Welche Maßnahmen sind wirklich effektiv, um die Verschmutzung der Ozeane durch Plastikmüll zu stoppen?",
+                    "Wie sollten ethische Dilemmata beim autonomen Fahren gelöst werden?",
+                    "Sollten Soft Skills in der schulischen Ausbildung stärker gewichtet werden als reines Fachwissen?",
+                    "Welche Lösungsansätze gibt es, um die wachsende Kluft zwischen Arm und Reich zu verringern?",
+                    "Ist der Weltraumtourismus ein bedeutender technologischer Fortschritt oder reine Ressourcenverschwendung?"
+                ];
+
+                const currentTopic = ref('');
+                const userText = ref('');
+                const correctionResult = ref(null);
+                const history = ref([]);
+                const activeImprovementIndex = ref(null);
+                
+                // Timer Logic
+                const timer = ref(1200); // 20 minutes in seconds
+                const isTimerRunning = ref(false);
+                let timerInterval = null;
+
+                // --- Computed ---
+                const wordCount = computed(() => {
+                    return userText.value.trim().split(/\s+/).filter(w => w.length > 0).length;
+                });
+
+                const escapeHtml = (text) => {
+                    if (!text) return '';
+                    return text
+                        .replace(/&/g, "&amp;")
+                        .replace(/</g, "&lt;")
+                        .replace(/>/g, "&gt;")
+                        .replace(/"/g, "&quot;")
+                        .replace(/'/g, "&#039;");
+                };
+
+                const highlightedOriginalText = computed(() => {
+                    if (!userText.value) return '';
+                    let safeText = escapeHtml(userText.value);
+
+                    // If we have corrections and one is active
+                    if (correctionResult.value && activeImprovementIndex.value !== null) {
+                        const item = correctionResult.value.improvements[activeImprovementIndex.value];
+                        if (item && item.original) {
+                            const safeOriginal = escapeHtml(item.original);
+                            // Highlight ALL occurrences of the mistake or just the first? 
+                            // Using replace() does first, replaceAll() does all. 
+                            // Usually safer to highlight all identical phrases in context.
+                            // We construct the replacement HTML
+                            const highlightHtml = `<mark class="highlight">${safeOriginal}</mark>`;
+                            safeText = safeText.split(safeOriginal).join(highlightHtml);
+                        }
+                    }
+                    return safeText;
+                });
+
+                // --- Lifecycle ---
+                onMounted(() => {
+                    // Load Settings
+                    const savedSettings = localStorage.getItem('c1_trainer_settings');
+                    if (savedSettings) {
+                        const parsed = JSON.parse(savedSettings);
+                        // Migration for old settings format
+                        if (!parsed.geminiModel) parsed.geminiModel = 'gemini-3-flash-preview';
+                        settings.value = parsed;
+                    } else {
+                        showSettings.value = true;
+                    }
+
+                    // Load History
+                    const savedHistory = localStorage.getItem('c1_trainer_history');
+                    if (savedHistory) history.value = JSON.parse(savedHistory);
+
+                    // Initial Topic
+                    newTopic();
+                });
+
+                // --- Methods ---
+
+                const toggleSettings = () => showSettings.value = !showSettings.value;
+
+                const toggleImprovement = (index) => {
+                    // Close others (Accordion behavior)
+                    correctionResult.value.improvements.forEach((item, i) => {
+                        if (i !== index) item.open = false;
+                    });
+
+                    const item = correctionResult.value.improvements[index];
+                    item.open = !item.open;
+                    
+                    if (item.open) {
+                        activeImprovementIndex.value = index;
+                        activeTab.value = 'original'; // Auto-switch to original view
+                    } else {
+                        activeImprovementIndex.value = null;
+                    }
+                };
+
+                const saveSettings = () => {
+                    // Clean API Key
+                    if (settings.value.apiKey) settings.value.apiKey = settings.value.apiKey.trim();
+                    
+                    localStorage.setItem('c1_trainer_settings', JSON.stringify(settings.value));
+                    showSettings.value = false;
+                    showNotification('Einstellungen gespeichert.');
+                };
+
+                const newTopic = () => {
+                    const randomIndex = Math.floor(Math.random() * topics.length);
+                    currentTopic.value = topics[randomIndex];
+                    userText.value = '';
+                    correctionResult.value = null;
+                    activeImprovementIndex.value = null;
+                    activeTab.value = 'optimized';
+                    resetTimer();
+                };
+
+                const toggleTimer = () => {
+                    if (isTimerRunning.value) {
+                        clearInterval(timerInterval);
+                        isTimerRunning.value = false;
+                    } else {
+                        isTimerRunning.value = true;
+                        timerInterval = setInterval(() => {
+                            if (timer.value > 0) timer.value--;
+                            else toggleTimer();
+                        }, 1000);
+                    }
+                };
+
+                const resetTimer = () => {
+                    clearInterval(timerInterval);
+                    isTimerRunning.value = false;
+                    timer.value = 1200;
+                };
+
+                const formatTime = (seconds) => {
+                    const m = Math.floor(seconds / 60);
+                    const s = seconds % 60;
+                    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+                };
+
+                const showNotification = (msg) => {
+                    notification.value = msg;
+                    setTimeout(() => notification.value = null, 5000);
+                };
+
+                const formatDate = (isoString) => {
+                    return new Date(isoString).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute:'2-digit' });
+                };
+
+                const loadFromHistory = (entry) => {
+                    currentTopic.value = entry.topic;
+                    userText.value = entry.original;
+                    // Deep copy to avoid reactivity issues with the open state
+                    const correctionCopy = JSON.parse(JSON.stringify(entry.correction));
+                    // Reset 'open' state for UI
+                    correctionCopy.improvements.forEach(i => i.open = false);
+                    correctionResult.value = correctionCopy;
+                    
+                    activeImprovementIndex.value = null;
+                    activeTab.value = 'optimized';
+                    currentView.value = 'write';
+                };
+                
+                const clearHistory = () => {
+                    if(confirm("Möchten Sie wirklich die gesamte Historie löschen?")) {
+                        history.value = [];
+                        localStorage.removeItem('c1_trainer_history');
+                    }
+                };
+
+                // --- API & Analysis Logic ---
+
+                const analyzeText = async () => {
+                    if (!settings.value.apiKey) {
+                        showSettings.value = true;
+                        showNotification('Bitte API Key eingeben.');
+                        return;
+                    }
+                    
+                    // Extra safety trim
+                    const cleanApiKey = settings.value.apiKey.trim();
+
+                    isLoading.value = true;
+                    
+                    const systemPrompt = `
+                        Du bist ein strenger Deutschlehrer und Prüfer für das Niveau C1 (Goethe-Zertifikat / Telc C1). 
+                        Deine Aufgabe ist es, einen Text eines Schülers zu korrigieren und auf C1-Niveau zu heben.
+                        
+                        Anforderungen:
+                        1. Ignoriere simple Flüchtigkeitsfehler, fokussiere dich auf: Wortwahl (gehoben), Satzbau (Hypotaxe), Konnektoren, Genitiv, Passiv, Konjunktiv I/II.
+                        2. Der Text muss akademisch und seriös klingen.
+                        
+                        Ausgabeformat:
+                        Du MUSST ein valides JSON-Objekt zurückgeben. Keine Markdown-Formatierung um das JSON herum.
+                        Format:
+                        {
+                            "correctedText": "Der komplette, verbesserte Text...",
+                            "improvements": [
+                                {
+                                    "original": "Teil des Originalsatzes mit Fehler oder Schwäche",
+                                    "suggestion": "Verbesserte Version",
+                                    "explanation": "Erklärung der grammatikalischen Regel oder stilistischen Nuance (auf Deutsch)."
+                                }
+                            ]
+                        }
+                    `;
+
+                    const userPrompt = `Thema: "${currentTopic.value}".\n\nSchülertext:\n"${userText.value}"`;
+
+                    try {
+                        let resultData = null;
+
+                        if (settings.value.provider === 'openai') {
+                            const response = await fetch('https://api.openai.com/v1/chat/completions', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Authorization': `Bearer ${cleanApiKey}`
+                                },
+                                body: JSON.stringify({
+                                    model: "gpt-4-turbo", 
+                                    messages: [
+                                        { role: "system", content: systemPrompt },
+                                        { role: "user", content: userPrompt }
+                                    ],
+                                    temperature: 0.7
+                                })
+                            });
+                            
+                            if (!response.ok) {
+                                const errData = await response.json().catch(() => ({}));
+                                throw new Error(errData.error?.message || 'OpenAI API Fehler (Code ' + response.status + ')');
+                            }
+                            
+                            const data = await response.json();
+                            let content = data.choices[0].message.content;
+                            content = content.replace(/```json/g, '').replace(/```/g, '').trim();
+                            resultData = JSON.parse(content);
+
+                        } else if (settings.value.provider === 'gemini') {
+                            // Use selected model or fallback to 1.5-flash-002
+                            const model = settings.value.geminiModel || 'gemini-3-flash-preview';
+                            
+                            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${cleanApiKey}`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    contents: [{
+                                        parts: [{ text: systemPrompt + "\n\n" + userPrompt }]
+                                    }]
+                                })
+                            });
+
+                            if (!response.ok) {
+                                const errData = await response.json().catch(() => ({}));
+                                throw new Error(errData.error?.message || 'Gemini API Fehler (Code ' + response.status + ')');
+                            }
+                            
+                            const data = await response.json();
+                            let content = data.candidates[0].content.parts[0].text;
+                            content = content.replace(/```json/g, '').replace(/```/g, '').trim();
+                            resultData = JSON.parse(content);
+                        }
+
+                        // Add UI state property to improvements
+                        if(resultData.improvements) {
+                            resultData.improvements = resultData.improvements.map(i => ({...i, open: false}));
+                        }
+
+                        correctionResult.value = resultData;
+                        activeImprovementIndex.value = null;
+                        activeTab.value = 'optimized';
+                        
+                        // Save to history
+                        const newEntry = {
+                            id: Date.now(),
+                            date: new Date().toISOString(),
+                            topic: currentTopic.value,
+                            original: userText.value,
+                            correction: resultData
+                        };
+                        history.value.unshift(newEntry);
+                        localStorage.setItem('c1_trainer_history', JSON.stringify(history.value));
+
+                        showNotification('Korrektur abgeschlossen!');
+
+                    } catch (error) {
+                        console.error(error);
+                        showNotification('Fehler: ' + error.message);
+                    } finally {
+                        isLoading.value = false;
+                    }
+                };
+
+                return {
+                    currentView,
+                    showSettings,
+                    settings,
+                    topics,
+                    currentTopic,
+                    userText,
+                    correctionResult,
+                    history,
+                    timer,
+                    isTimerRunning,
+                    wordCount,
+                    isLoading,
+                    notification,
+                    toggleSettings,
+                    saveSettings,
+                    newTopic,
+                    toggleTimer,
+                    formatTime,
+                    analyzeText,
+                    formatDate,
+                    loadFromHistory,
+                    clearHistory,
+                    activeTab,
+                    highlightedOriginalText,
+                    toggleImprovement
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
